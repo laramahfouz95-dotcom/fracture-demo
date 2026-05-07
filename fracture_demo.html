@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stress Intensity Factor Demo</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f7f7f7;
+  padding: 20px;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+}
+
+h2 { text-align: center; }
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+label { font-weight: bold; }
+
+.legend {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.leg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ki-line {
+  width: 24px;
+  height: 3px;
+  background: #1A4F8A;
+}
+
+.kic-line {
+  width: 24px;
+  border-top: 3px dashed red;
+}
+
+.current-dot {
+  width: 10px;
+  height: 10px;
+  background: #1A4F8A;
+  border-radius: 50%;
+}
+
+.result {
+  margin-top: 15px;
+  font-size: 16px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Stress Intensity Factor Demo</h2>
+
+<div class="controls">
+  <div>
+    <label>&sigma; (MPa): <span id="sigmaVal">100</span></label>
+    <input type="range" id="sigma" min="20" max="300" step="10" value="100">
+  </div>
+
+  <div>
+    <label>a (mm): <span id="aVal">5</span></label>
+    <input type="range" id="a" min="0.5" max="50" step="0.5" value="5">
+  </div>
+
+  <div>
+    <label>&beta;: <span id="betaVal">1.2</span></label>
+    <input type="range" id="beta" min="0.8" max="3" step="0.1" value="1.2">
+  </div>
+
+  <div>
+    <label>K<sub>IC</sub> (MPa&radic;m): <span id="kicVal">24</span></label>
+    <input type="range" id="kic" min="10" max="100" step="1" value="24">
+  </div>
+</div>
+
+<canvas id="chart"></canvas>
+
+<div class="legend">
+  <div class="leg"><span class="ki-line"></span> K<sub>I</sub></div>
+  <div class="leg"><span class="kic-line"></span> K<sub>IC</sub></div>
+  <div class="leg"><span class="current-dot"></span> current crack</div>
+</div>
+
+<div class="result" id="result"></div>
+
+</div>
+
+<script>
+const ctx = document.getElementById('chart').getContext('2d');
+
+let chart = new Chart(ctx, {
+  type: 'line',
+  data: { datasets: [] },
+  options: {
+    animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        type: 'linear',
+        title: {
+          display: true,
+          text: 'a (mm)',
+          font: { size: 18, weight: 'bold' }
+        },
+        ticks: { font: { size: 15 } }
+      },
+      y: {
+        title: {
+          display: true,
+          text: 'K (MPa√m)',
+          font: { size: 18, weight: 'bold' }
+        },
+        ticks: { font: { size: 15 } }
+      }
+    }
+  }
+});
+
+function update() {
+  let sigma = +sigmaInput.value;
+  let a = +aInput.value;
+  let beta = +betaInput.value;
+  let kic = +kicInput.value;
+
+  sigmaVal.textContent = sigma;
+  aVal.textContent = a;
+  betaVal.textContent = beta;
+  kicVal.textContent = kic;
+
+  let x = [], y = [];
+
+  for (let i = 0; i < 200; i++) {
+    let xi = i * 0.25;
+    let yi = beta * sigma * Math.sqrt(Math.PI * xi * 1e-3);
+    x.push(xi);
+    y.push(yi);
+  }
+
+  let KI = beta * sigma * Math.sqrt(Math.PI * a * 1e-3);
+
+  chart.data.datasets = [
+    {
+      data: x.map((v, i) => ({x: v, y: y[i]})),
+      borderColor: "#1A4F8A",
+      borderWidth: 3,
+      pointRadius: 0
+    },
+    {
+      data: [{x: 0, y: kic}, {x: 50, y: kic}],
+      borderColor: "red",
+      borderDash: [6, 6],
+      borderWidth: 2,
+      pointRadius: 0
+    },
+    {
+      data: [{x: a, y: KI}],
+      backgroundColor: "#1A4F8A",
+      borderColor: "#1A4F8A",
+      pointRadius: 8,
+      showLine: false
+    }
+  ];
+
+  chart.update('none');
+
+  let status = KI < kic ? "SAFE" : "FRACTURE";
+
+  result.innerHTML = `
+    K<sub>I</sub> = ${KI.toFixed(2)} MPa&radic;m<br>
+    Status: <b style="color:${status==="SAFE"?"green":"red"}">${status}</b>
+  `;
+}
+
+const sigmaInput = document.getElementById("sigma");
+const aInput = document.getElementById("a");
+const betaInput = document.getElementById("beta");
+const kicInput = document.getElementById("kic");
+
+[sigmaInput, aInput, betaInput, kicInput].forEach(el=>{
+  el.addEventListener("input", update);
+});
+
+update();
+</script>
+
+</body>
+</html>
